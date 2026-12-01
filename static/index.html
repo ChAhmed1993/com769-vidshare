@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VidShare – share short videos</title>
+  <meta name="description" content="VidShare: a scalable short-video sharing site on Microsoft Azure (COM769 coursework).">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=__APP_VERSION__">
+  <script src="app.js?v=__APP_VERSION__" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="VidShare home">
+      <span class="brand-mark" aria-hidden="true">▶</span><span>VidShare</span>
+    </a>
+    <div class="topbar-actions">
+      <button id="uploadBtn" class="btn btn-primary" hidden>＋ Upload</button>
+      <span id="userName" class="user-name" hidden></span>
+      <a id="loginBtn" class="btn" href="/.auth/login/github?post_login_redirect_uri=/" hidden>Sign in with GitHub</a>
+      <a id="logoutBtn" class="btn btn-ghost" href="/.auth/logout?post_logout_redirect_uri=/" hidden>Sign out</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Short videos, shared in seconds</h1>
+      <p>Watch, rate and comment. Sign in to upload your own clip. Each upload is checked and tagged automatically by Azure AI.</p>
+    </section>
+
+    <section aria-labelledby="feedTitle">
+      <h2 id="feedTitle" class="section-title">Latest videos</h2>
+      <div id="feed" class="feed" aria-live="polite"></div>
+      <p id="emptyFeed" class="muted center" hidden>No videos yet. Be the first to upload one!</p>
+      <div class="center"><button id="moreBtn" class="btn" hidden>Load more</button></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>VidShare · COM769 coursework · version __APP_VERSION__</span>
+    <span id="envBadge" class="env-badge"></span>
+  </footer>
+
+  <!-- Player dialog -->
+  <dialog id="playerDialog" class="dialog player" aria-labelledby="pTitle">
+    <button class="close" data-close aria-label="Close">✕</button>
+    <div class="player-grid">
+      <div class="player-video">
+        <video id="pVideo" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="player-side">
+        <h2 id="pTitle"></h2>
+        <p class="muted" id="pMeta"></p>
+        <p id="pDesc"></p>
+        <p class="ai-caption" id="pCaption" hidden></p>
+        <div class="tags" id="pTags"></div>
+        <div class="rating">
+          <span class="rating-label">Rate:</span>
+          <div id="pStars" class="stars" role="group" aria-label="Rate this video"></div>
+          <span id="pAvg" class="muted"></span>
+        </div>
+        <button id="pDelete" class="btn btn-danger" hidden>Delete my video</button>
+        <h3>Comments</h3>
+        <form id="commentForm" class="comment-form" hidden>
+          <input id="commentText" maxlength="500" placeholder="Add a comment…" aria-label="Comment" required>
+          <button class="btn btn-primary">Post</button>
+        </form>
+        <p id="commentLogin" class="muted small" hidden>Sign in to comment and rate.</p>
+        <ul id="pComments" class="comments"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Upload dialog -->
+  <dialog id="uploadDialog" class="dialog upload" aria-labelledby="uTitle">
+    <button class="close" data-close aria-label="Close">✕</button>
+    <h2 id="uTitle">Upload a video</h2>
+    <form id="uploadForm">
+      <label class="drop">
+        <input id="fileInput" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+        <span id="dropText">Choose an MP4, WebM or MOV file (up to <b id="maxMb">100</b> MB)</span>
+      </label>
+      <div class="preview" id="previewWrap" hidden>
+        <video id="previewVideo" muted playsinline controls></video>
+        <figure><img id="thumbPreview" alt="Thumbnail that will be shown in the feed"><figcaption class="small muted">Thumbnail</figcaption></figure>
+      </div>
+      <label>Title <input id="titleInput" maxlength="100" required></label>
+      <label>Description <textarea id="descInput" maxlength="500" rows="3"></textarea></label>
+      <div class="progress" id="progressWrap" hidden><div id="progressBar"></div></div>
+      <p id="uploadStatus" class="small" aria-live="polite"></p>
+      <button id="uploadSubmit" class="btn btn-primary">Upload</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

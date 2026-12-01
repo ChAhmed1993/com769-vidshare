@@ -1,0 +1,35 @@
+# Scheduled quality checks ("automatically test the source code at a suitable interval").
+# Every night: re-run the unit tests on main, then a k6 smoke test against production.
+name: Nightly checks
+
+on:
+  schedule:
+    - cron: "17 2 * * *"   # 02:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest --cov=vidshare
+
+  production-smoke:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - run: mkdir -p loadtest/results && k6 run -e BASE_URL=${{ vars.PRODUCTION_URL }} loadtest/smoke.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-smoke
+          path: loadtest/results/

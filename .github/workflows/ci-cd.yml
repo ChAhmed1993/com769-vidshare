@@ -1,0 +1,116 @@
+# Continuous integration and delivery for VidShare.
+#
+#  every push / pull request:  lint + unit tests (CI)
+#  push to main:               deploy to STAGING -> smoke tests -> deploy to PRODUCTION -> health check (CD)
+#
+# Azure sign-in uses OpenID Connect with a user-assigned managed identity:
+# no passwords or publish profiles are stored in GitHub.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Unit tests with coverage
+        run: pytest --cov=vidshare --cov-report=term-missing --cov-report=xml --junitxml=test-results.xml
+      - name: Check front-end JavaScript syntax
+        run: node --check static/app.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            test-results.xml
+            coverage.xml
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp build version
+        run: echo "VERSION = \"${GITHUB_SHA::7}\"" > vidshare/_build.py
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy package (remote build on Flex Consumption)
+        uses: Azure/functions-action@v1
+        with:
+          app-name: vidshare-5675-stg
+          package: .
+          remote-build: true
+      - name: Wait for the new version to be live
+        run: python3 tools/wait_for_version.py "${{ vars.STAGING_URL }}" "${GITHUB_SHA::7}"
+      - uses: grafana/setup-k6-action@v1
+      - name: Smoke test (k6) against staging
+        run: mkdir -p loadtest/results && k6 run -e BASE_URL=${{ vars.STAGING_URL }} loadtest/smoke.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-smoke
+          path: loadtest/results/
+
+  deploy-production:
+    name: Deploy to production
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production   # add a required reviewer here for a manual approval gate
+      url: ${{ vars.PRODUCTION_URL }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp build version
+        run: echo "VERSION = \"${GITHUB_SHA::7}\"" > vidshare/_build.py
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy package (remote build on Flex Consumption)
+        uses: Azure/functions-action@v1
+        with:
+          app-name: vidshare-5675-prod
+          package: .
+          remote-build: true
+      - name: Post-deployment health check
+        run: python3 tools/wait_for_version.py "${{ vars.PRODUCTION_URL }}" "${GITHUB_SHA::7}"

@@ -1,0 +1,75 @@
+# VidShare – scalable short-video sharing on Azure
+
+COM769 Scalable Advanced Software Solutions – Coursework 2 · Chaudhary Ahmed Ehsan Tatla (B01055675)
+
+VidShare is a cloud-native web app for sharing short videos. Signed-in users upload clips;
+everyone can watch, rate and comment. Uploads are checked and tagged automatically by Azure AI.
+
+## Architecture (Web-Queue-Worker)
+
+```
+Browser ──HTTPS──► Azure Functions (Flex Consumption, Python)            Azure AI services
+  │  ▲              ├─ static web UI   (GET /)                         ├─ Language: comment sentiment
+  │  │              ├─ REST API        (/api/...)  ── Easy Auth (GitHub sign-in)
+  │  │              └─ queue worker    (video-jobs) ──────────────────► ├─ Vision: thumbnail tags/caption
+  │  │                     │        ▲                                  └─ Content Safety: moderation
+  │  │                     ▼        │
+  │  │              Cosmos DB (NoSQL, free tier)   Storage queue
+  │  │              videos /id · comments /videoId · ratings /videoId
+  │  └── SAS URLs ── Blob Storage (private containers: videos, thumbnails)
+  └────── direct upload/download with short-lived SAS (valet key pattern)
+Application Insights: logs, metrics and traces for every function
+GitHub Actions: tests ─► staging ─► k6 smoke test ─► production; nightly tests; manual load tests
+```
+
+| Need | Choice | Why (alternatives considered) |
+|---|---|---|
+| Compute | Azure Functions, Flex Consumption | Event-driven and bursty traffic; scales out per request and to zero; pay per use (W9 "Is Kubernetes the right tool?"). AKS rejected: always-on nodes cost money and add ops work. App Service F1 rejected: no scale-out. |
+| Web hosting | Served by the Function App | Static Web Apps was blocked by the subscription's region policy (RequestDisallowedByAzure). |
+| Metadata | Cosmos DB for NoSQL | Semi-structured documents, flexible schema, partitioned scale-out (W4). Azure SQL considered: fixed schema, harder to scale writes horizontally. |
+| Media | Blob Storage + SAS | Unstructured data; valet-key uploads keep large files off the API. |
+| Background work | Storage queue + queue-triggered function | Web-Queue-Worker (W3–4): uploads return fast; AI runs asynchronously with retries and a poison queue. |
+| Identity | App Service built-in auth with GitHub | No passwords stored; works without Entra app-registration rights. |
+| CI/CD | GitHub Actions + OIDC managed identity | No stored secrets; staging → production promotion (W5). Azure DevOps needed a parallelism grant. |
+
+## Repository layout
+
+```
+function_app.py        HTTP routes, queue trigger and static files (thin adapter)
+vidshare/              business logic (service.py) and adapters: repo, media, ai, auth, cache
+static/                web UI (HTML, CSS, JavaScript – no build step)
+tests/                 pytest unit tests (run on every push and nightly)
+loadtest/              k6 smoke, average-load, spike and breakpoint tests
+infra/                 setup.sh (Cosmos, storage, AI, settings, OIDC) and easyauth.sh
+.github/workflows/     ci-cd.yml, nightly.yml, loadtest.yml
+tools/devserver.py     run the whole app locally with in-memory fakes
+```
+
+## Run locally
+
+```
+pip install -r requirements-dev.txt
+pytest                       # unit tests
+python tools/devserver.py    # http://localhost:8000, fake sign-in and fake AI
+```
+
+## Deploy
+
+1. Create the resource group, storage account, Cosmos DB (free tier) and two Flex Consumption
+   Function Apps (`vidshare-5675-stg`, `vidshare-5675-prod`) in an allowed region.
+2. `GH_REPO=<user>/com769-vidshare bash infra/setup.sh` in Azure Cloud Shell, then add the printed
+   values as GitHub Actions **variables** and create the `staging` and `production` environments.
+3. Create one GitHub OAuth App per environment and run `infra/easyauth.sh` for each Function App.
+4. Push to `main`: the pipeline tests, deploys to staging, smoke-tests it, then deploys to production.
+
+## Service level objectives
+
+* Feed and video API: 95th percentile latency under 500 ms; error rate under 1 %.
+* Checked by k6 thresholds in every pipeline run (smoke) and in manual load tests.
+
+## Acknowledgement of AI assistance
+
+This project was developed with substantial help from Claude (Anthropic), which drafted much of the
+code, tests, infrastructure scripts and documentation from my design decisions. I reviewed, ran and
+tested everything, and I am responsible for the final submission. This use is declared in the
+presentation as well.

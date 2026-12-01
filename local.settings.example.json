@@ -1,0 +1,20 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "APP_ENVIRONMENT": "local",
+    "APP_PREFIX": "dev-",
+    "JOBS_QUEUE": "dev-video-jobs",
+    "COSMOS_ENDPOINT": "https://<your-account>.documents.azure.com:443/",
+    "COSMOS_KEY": "<key>",
+    "COSMOS_DATABASE": "vidshare",
+    "ALLOW_DEV_AUTH": "true",
+    "LANGUAGE_ENDPOINT": "",
+    "LANGUAGE_KEY": "",
+    "VISION_ENDPOINT": "",
+    "VISION_KEY": "",
+    "CONTENT_SAFETY_ENDPOINT": "",
+    "CONTENT_SAFETY_KEY": ""
+  }
+}

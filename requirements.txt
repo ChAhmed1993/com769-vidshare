@@ -1,0 +1,5 @@
+# Runtime dependencies (installed by the Functions remote build)
+azure-functions>=1.21,<2
+azure-cosmos>=4.7,<5
+azure-storage-blob>=12.20,<13
+requests>=2.32,<3

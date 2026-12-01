@@ -1,0 +1,36 @@
+# Manually triggered load tests (Week 10): run from GitHub's servers, not from
+# the developer's laptop, so the results show the app's limits, not the laptop's.
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test type"
+        type: choice
+        options: [smoke, average, spike, breakpoint]
+        default: average
+      target:
+        description: "Environment"
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: Run ${{ inputs.test }} test against ${{ inputs.target }}
+        env:
+          BASE_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
+        run: mkdir -p loadtest/results && k6 run -e BASE_URL=$BASE_URL loadtest/${{ inputs.test }}.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-${{ inputs.test }}-${{ inputs.target }}
+          path: loadtest/results/
