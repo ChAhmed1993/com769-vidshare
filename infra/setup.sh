@@ -128,11 +128,16 @@ for app in "$APP_STG" "$APP_PROD"; do
   done
   if [ -n "$ok" ]; then echo "  Website Contributor on $app: OK"; else echo "  !! Role assignment on $app failed:"; echo "$out"; fi
 done
-for env in staging production; do
-  az identity federated-credential show -g "$RG" --identity-name "$MI_NAME" -n "gh-$env" >/dev/null 2>&1 \
-    || az identity federated-credential create -g "$RG" --identity-name "$MI_NAME" -n "gh-$env" \
+# Deploy jobs run in the "staging"/"production" GitHub environments. GitHub Free
+# private repositories may not support environments, in which case the token
+# subject is the branch instead, so main is trusted as a fallback.
+for pair in "gh-staging:environment:staging" "gh-production:environment:production" "gh-main:ref:refs/heads/main"; do
+  cred="${pair%%:*}"; subject="repo:${GH_REPO}:${pair#*:}"
+  az identity federated-credential show -g "$RG" --identity-name "$MI_NAME" -n "$cred" >/dev/null 2>&1 \
+    || az identity federated-credential create -g "$RG" --identity-name "$MI_NAME" -n "$cred" \
          --issuer "https://token.actions.githubusercontent.com" \
-         --subject "repo:${GH_REPO}:environment:${env}" --audiences "api://AzureADTokenExchange" -o none
+         --subject "$subject" --audiences "api://AzureADTokenExchange" -o none
+  echo "  federated credential $cred -> $subject"
 done
 
 step "Done. Add these as GitHub repository *variables* (Settings > Secrets and variables > Actions > Variables):"
