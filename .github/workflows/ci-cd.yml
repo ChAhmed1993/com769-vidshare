@@ -29,8 +29,8 @@ jobs:
     name: Lint and unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -42,7 +42,7 @@ jobs:
         run: pytest --cov=vidshare --cov-report=term-missing --cov-report=xml --junitxml=test-results.xml
       - name: Check front-end JavaScript syntax
         run: node --check static/app.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: test-results
@@ -62,10 +62,10 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Stamp build version
         run: echo "VERSION = \"${GITHUB_SHA::7}\"" > vidshare/_build.py
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -81,7 +81,7 @@ jobs:
       - uses: grafana/setup-k6-action@v1
       - name: Smoke test (k6) against staging
         run: mkdir -p loadtest/results && k6 run -e BASE_URL=${{ vars.STAGING_URL }} loadtest/smoke.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: staging-smoke
@@ -98,10 +98,10 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Stamp build version
         run: echo "VERSION = \"${GITHUB_SHA::7}\"" > vidshare/_build.py
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

@@ -23,13 +23,13 @@ jobs:
   k6:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: grafana/setup-k6-action@v1
       - name: Run ${{ inputs.test }} test against ${{ inputs.target }}
         env:
           BASE_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
         run: mkdir -p loadtest/results && k6 run -e BASE_URL=$BASE_URL loadtest/${{ inputs.test }}.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: k6-${{ inputs.test }}-${{ inputs.target }}
