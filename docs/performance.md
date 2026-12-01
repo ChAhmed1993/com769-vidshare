@@ -151,6 +151,9 @@ Chart: `docs/img/breakpoint.png` (drawn by `tools/chart_breakpoint.py`).
   `cosmos-vidshare-5675`):** *Normalized RU Consumption (Max)* reached **100 %**
   at 19:05–19:07, and *Total Requests split by StatusCode* shows a burst of
   **HTTP 429 (throttled)** responses at exactly the minute the latency rose.
+  In the worst minute (19:07) Cosmos DB answered **38,070 requests with 200 and
+  21,690 with 429** – about 36 % of database calls were throttled and had to be
+  retried, which is what turned 230 ms into 3.4 s at the API.
   The round-1 breakpoint test (18:45–18:52) peaked at about 70 % RU and never
   throttled – which is why it did not break.
 * The test also briefly reached k6's 800-VU cap once responses slowed down;
