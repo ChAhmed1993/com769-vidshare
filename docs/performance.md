@@ -32,6 +32,20 @@ instance can serve several requests at once:
 `perInstanceConcurrency=8` and `PYTHON_THREADPOOL_THREAD_COUNT=8`
 (`infra/setup.sh`, "Scaling" step).
 
-## 2. After raising per-instance concurrency
+## 2. After raising per-instance concurrency (1 Dec 2026)
 
-_To be measured._
+Same smoke test, same staging app, run straight after the change.
+
+| Run | Requests | Errors | Feed p95 | Feed median | Feed avg | Feed max | Warm-up max |
+|---|---|---|---|---|---|---|---|
+| 2 (before, concurrency 1) | 44 | 0.00 % | 1076 ms | 166 ms | 317 ms | 2693 ms | 2533 ms |
+| 3 (after, concurrency 8) | 47 | 0.00 % | **204 ms** | 160 ms | 182 ms | 758 ms | 267 ms |
+
+The median hardly moved (the code path is the same) but the slow tail
+disappeared: feed p95 fell by about 81 % and now meets the 500 ms SLO, so
+the pipeline promoted the build to production automatically (health check:
+`{'status': 'ok', 'environment': 'production', 'version': '829cc11'}`).
+
+Caveat: a two-user smoke test is a small sample (about 35 feed requests, so
+p95 is close to the second-slowest request). The average-load, spike and
+breakpoint tests give the fuller picture and are recorded below.

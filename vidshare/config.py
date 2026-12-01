@@ -66,6 +66,8 @@ class Settings:
     # Easy Auth sets WEBSITE_AUTH_ENABLED=True when built-in authentication is
     # switched on for the Function App. Only then are X-MS-CLIENT-PRINCIPAL
     # headers trustworthy, because the platform strips spoofed copies.
+    # infra/easyauth.sh also sets EASY_AUTH_ENABLED=true right after turning
+    # authentication on, in case a hosting plan does not inject the variable.
     easy_auth_enabled: bool = False
     # Local development and tests only: accept an "X-Dev-User: id:name" header.
     allow_dev_auth: bool = False
@@ -122,7 +124,7 @@ class Settings:
             safety_endpoint=e.get("CONTENT_SAFETY_ENDPOINT", ""),
             safety_key=e.get("CONTENT_SAFETY_KEY", ""),
             feed_cache_seconds=_int(e.get("FEED_CACHE_SECONDS"), 15),
-            easy_auth_enabled=_bool(e.get("WEBSITE_AUTH_ENABLED")),
+            easy_auth_enabled=_bool(e.get("WEBSITE_AUTH_ENABLED")) or _bool(e.get("EASY_AUTH_ENABLED")),
             allow_dev_auth=_bool(e.get("ALLOW_DEV_AUTH")),
             app_version=e.get("APP_VERSION") or _build_version(),
         )
