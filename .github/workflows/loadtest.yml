@@ -28,7 +28,12 @@ jobs:
       - name: Run ${{ inputs.test }} test against ${{ inputs.target }}
         env:
           BASE_URL: ${{ inputs.target == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
-        run: mkdir -p loadtest/results && k6 run -e BASE_URL=$BASE_URL loadtest/${{ inputs.test }}.js
+        run: |
+          mkdir -p loadtest/results
+          k6 run -e BASE_URL=$BASE_URL --out csv=loadtest/results/${{ inputs.test }}.csv loadtest/${{ inputs.test }}.js
+      - name: Timeline (30-second buckets)
+        if: always()
+        run: python3 tools/k6_timeline.py loadtest/results/${{ inputs.test }}.csv 30
       - uses: actions/upload-artifact@v5
         if: always()
         with:

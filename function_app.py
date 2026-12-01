@@ -20,9 +20,11 @@ Queue trigger: %JOBS_QUEUE%  -> VidShareService.process_job
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import mimetypes
+import socket
 from pathlib import Path
 
 import azure.functions as func
@@ -39,6 +41,9 @@ app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 log = logging.getLogger("vidshare")
 
 STATIC_DIR = Path(__file__).parent / "static"
+# Short, anonymous id of the instance that served a request. Load tests count
+# the distinct values over time to show the platform scaling out and in.
+INSTANCE_TAG = hashlib.sha256(socket.gethostname().encode()).hexdigest()[:8]
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -67,7 +72,7 @@ def service() -> VidShareService:
 
 # ------------------------------------------------------------------ helpers
 def _json(body, status: int = 200, cache: str = "no-store") -> func.HttpResponse:
-    headers = {**SECURITY_HEADERS, "Cache-Control": cache}
+    headers = {**SECURITY_HEADERS, "Cache-Control": cache, "X-Served-By": INSTANCE_TAG}
     return func.HttpResponse(json.dumps(body), status_code=status, mimetype="application/json", headers=headers)
 
 

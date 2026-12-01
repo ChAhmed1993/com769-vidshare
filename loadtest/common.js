@@ -4,6 +4,11 @@
 // against staging or production without creating data.
 import http from 'k6/http';
 import { check, group, sleep } from 'k6';
+import { Counter } from 'k6/metrics';
+
+// Counts responses per serving instance (X-Served-By header), so the timeline
+// report (tools/k6_timeline.py) can show how many instances were active.
+const servedBy = new Counter('served_by');
 
 export const BASE = (__ENV.BASE_URL || 'http://localhost:7071').replace(/\/$/, '');
 
@@ -34,16 +39,19 @@ export function setup() {
   return { warmupMs: Date.now() - t0 };
 }
 
-export function browse() {
+// think = false removes the pauses (used by the breakpoint test, which controls
+// the request rate itself).
+export function browse(think = true) {
   let ids = [];
   group('feed', () => {
     // A varied page size avoids measuring only the cache (lecture: "caches hide problems").
     const limit = [6, 8, 12][Math.floor(Math.random() * 3)];
     const res = http.get(`${BASE}/api/videos?limit=${limit}`, { tags: { name: 'feed' } });
     check(res, { 'feed 200': (r) => r.status === 200 });
+    servedBy.add(1, { inst: res.headers['X-Served-By'] || 'none' });
     try { ids = res.json('items').map((v) => v.id); } catch (e) { ids = []; }
   });
-  sleep(Math.random() * 1.5 + 0.5);
+  if (think) sleep(Math.random() * 1.5 + 0.5);
 
   if (ids.length) {
     const id = ids[Math.floor(Math.random() * ids.length)];
@@ -54,7 +62,7 @@ export function browse() {
       check(c, { 'comments 200': (r) => r.status === 200 });
     });
   }
-  sleep(Math.random() * 2 + 1);
+  if (think) sleep(Math.random() * 2 + 1);
 }
 
 export function summary(data, name) {
@@ -66,6 +74,8 @@ export function summary(data, name) {
     `\n=== ${name} ===`,
     `requests: ${m.http_reqs.values.count} (${m.http_reqs.values.rate.toFixed(1)}/s)`,
     `errors: ${(m.http_req_failed.values.rate * 100).toFixed(2)}%`,
+    m.dropped_iterations ? `dropped iterations: ${m.dropped_iterations.values.count}` : '',
+    `max VUs: ${m.vus_max ? m.vus_max.values.max : '?'}`,
     line('http_req_duration{name:feed}'),
     line('http_req_duration{name:video}'),
     line('http_req_duration{name:comments}'),

@@ -64,3 +64,33 @@ comments endpoints were exercised too (2 users, 1 minute, 0.00 % errors):
 
 All endpoints are well inside their SLOs; the build was promoted to production
 automatically.
+
+## 4. Load tests, round 1 (1 Dec 2026, staging, build 997ca7f)
+
+Run from GitHub-hosted runners with `.github/workflows/loadtest.yml`. The
+request mix is realistic browsing (feed, open a video, read its comments) with
+think time between actions.
+
+| Test | Shape | Requests | Avg rate | Errors | Feed p95 | Video p95 | Comments p95 |
+|---|---|---|---|---|---|---|---|
+| Average load | ramp to 25 users, hold 4 min | 6,304 | 17.3 req/s | 0.00 % | 138 ms | 145 ms | 150 ms |
+| Spike | 5 → 150 users in 20 s, hold 1 min | 10,333 | 62.8 req/s | 0.00 % | 160 ms | 168 ms | 176 ms |
+| Breakpoint | arrival rate ramp to 150 iterations/s | 101,623 | 208.9 req/s | 0.00 % | 169 ms | – | – |
+
+**Findings.**
+* Every SLO held in every test; a six-fold traffic spike moved feed p95 only
+  from 138 ms to 160 ms, so the platform added capacity fast enough.
+* The worst single requests (850–1,140 ms) appear during ramps: new instances
+  starting (cold starts), which is the expected cost of scale-to-zero.
+* **The breakpoint test did not break the app – it broke the load generator.**
+  With think time in every iteration, k6 needed more than its 400-VU cap
+  ("Insufficient VUs") and peaked at roughly 300 req/s. A test that cannot find
+  the limit needs redesigning (Week 10: "make sure the load generator is not
+  the bottleneck").
+
+**Changes for round 2.**
+* Breakpoint test without think time, arrival rate up to 400 iterations/s
+  (about 1,200 req/s), up to 800 VUs.
+* API responses carry an anonymous `X-Served-By` instance id, and the workflow
+  prints a 30-second timeline (`tools/k6_timeline.py`): request rate, error
+  rate, p50/p95, virtual users and the number of instances serving traffic.
