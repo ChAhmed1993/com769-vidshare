@@ -1,0 +1,21 @@
+name: Azure prices
+
+# Manual: pulls current retail prices for every meter VidShare uses from the
+# public Azure Retail Prices API and prints them, for the cost model in docs/cost.md.
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Azure region
+        default: francecentral
+
+permissions:
+  contents: read
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Retail prices
+        run: python3 tools/azure_prices.py "${{ inputs.region }}"
