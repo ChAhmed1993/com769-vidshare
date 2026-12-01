@@ -85,12 +85,16 @@ think time between actions.
 * **The breakpoint test did not break the app – it broke the load generator.**
   With think time in every iteration, k6 needed more than its 400-VU cap
   ("Insufficient VUs") and peaked at roughly 300 req/s. A test that cannot find
-  the limit needs redesigning (Week 10: "make sure the load generator is not
-  the bottleneck").
+  the limit needs redesigning: as in the Week 10 "mistakes to avoid" list
+  (testing from the same computer), the measuring side must never be the limit.
 
 **Changes for round 2.**
 * Breakpoint test without think time, arrival rate up to 400 iterations/s
-  (about 1,200 req/s), up to 800 VUs.
+  (about 1,200 req/s), up to 800 VUs. Realistic think time stays in the
+  average and spike tests (Week 10: "unrealistic requests"); the breakpoint
+  test deliberately measures raw capacity in requests per second. It is also
+  expected to reach the shared Cosmos DB throughput (1,000 RU/s) before the
+  Functions compute (Week 10: "ignoring the database").
 * API responses carry an anonymous `X-Served-By` instance id, and the workflow
   prints a 30-second timeline (`tools/k6_timeline.py`): request rate, error
   rate, p50/p95, virtual users and the number of instances serving traffic.
