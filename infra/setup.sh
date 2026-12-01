@@ -2,6 +2,7 @@
 # VidShare – one-off infrastructure setup for Azure (run in Azure Cloud Shell, Bash).
 #
 #   GH_REPO=<github-user>/com769-vidshare bash infra/setup.sh
+#   (optional) GH_OIDC_REPO=<user>@<id>/com769-vidshare@<id>  - see the GitHub identity step
 #
 # Creates/configures (all free tier or consumption-based):
 #   * Cosmos DB database + containers for production and staging
@@ -128,11 +129,20 @@ for app in "$APP_STG" "$APP_PROD"; do
   done
   if [ -n "$ok" ]; then echo "  Website Contributor on $app: OK"; else echo "  !! Role assignment on $app failed:"; echo "$out"; fi
 done
-# Deploy jobs run in the "staging"/"production" GitHub environments. GitHub Free
-# private repositories may not support environments, in which case the token
-# subject is the branch instead, so main is trusted as a fallback.
-for pair in "gh-staging:environment:staging" "gh-production:environment:production" "gh-main:ref:refs/heads/main"; do
-  cred="${pair%%:*}"; subject="repo:${GH_REPO}:${pair#*:}"
+# Deploy jobs run in the "staging"/"production" GitHub environments, so Azure
+# trusts tokens whose subject names this repository and that environment.
+# Newer GitHub repositories put immutable IDs in the subject, e.g.
+# "repo:owner@123/name@456:environment:staging" (shown in a failed azure/login
+# log); pass that repository part as GH_OIDC_REPO to trust it too.
+CREDS=("gh-staging|repo:${GH_REPO}:environment:staging"
+       "gh-production|repo:${GH_REPO}:environment:production"
+       "gh-main|repo:${GH_REPO}:ref:refs/heads/main")
+if [ -n "${GH_OIDC_REPO:-}" ]; then
+  CREDS+=("gh-staging-v2|repo:${GH_OIDC_REPO}:environment:staging"
+          "gh-production-v2|repo:${GH_OIDC_REPO}:environment:production")
+fi
+for pair in "${CREDS[@]}"; do
+  cred="${pair%%|*}"; subject="${pair#*|}"
   az identity federated-credential show -g "$RG" --identity-name "$MI_NAME" -n "$cred" >/dev/null 2>&1 \
     || az identity federated-credential create -g "$RG" --identity-name "$MI_NAME" -n "$cred" \
          --issuer "https://token.actions.githubusercontent.com" \
