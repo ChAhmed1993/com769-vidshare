@@ -44,7 +44,7 @@ axes[1].annotate("limit reached:\np95 3.4 s, errors 1.3 %", (7.25, 3401), xytext
                  arrowprops=dict(arrowstyle="-", color=TEXT2, lw=1))
 axes[2].annotate("4 → 11 instances as load grows", (3.75, 10), xytext=(4.25, 3.2), color=TEXT, fontsize=10,
                  arrowprops=dict(arrowstyle="-", color=TEXT2, lw=1))
-axes[2].annotate("platform adds more instances (21),\nyet latency still rises", (6.25, 21), xytext=(2.3, 14.5), color=TEXT, fontsize=10,
+axes[2].annotate("platform adds instances (21), but Cosmos DB\nhit 100 % RU and throttled (HTTP 429)", (6.25, 21), xytext=(2.3, 14.5), color=TEXT, fontsize=10,
                  arrowprops=dict(arrowstyle="-", color=TEXT2, lw=1))
 axes[2].set_xlabel("Minutes into test", color=TEXT2)
 axes[0].text(7.0, 760, "saturated", color=TEXT2, fontsize=9.5, ha="center")
