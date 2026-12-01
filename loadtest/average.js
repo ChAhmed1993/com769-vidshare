@@ -1,5 +1,5 @@
 // Average-load test: ramp to typical traffic and hold it. "Is it fine on a normal day?"
-import { browse, thresholds, summary } from './common.js';
+import { browse, thresholds, summary, setup } from './common.js';
 
 export const options = {
   stages: [
@@ -10,4 +10,5 @@ export const options = {
   thresholds,
 };
 export default browse;
+export { setup };
 export function handleSummary(data) { return summary(data, 'average'); }

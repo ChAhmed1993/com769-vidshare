@@ -1,6 +1,6 @@
 // Spike test: a sudden rush (e.g. a video goes viral), then calm.
 // Shows how fast the Flex Consumption plan adds instances and how cold starts affect latency.
-import { browse, thresholds, summary } from './common.js';
+import { browse, thresholds, summary, setup } from './common.js';
 
 export const options = {
   stages: [
@@ -13,4 +13,5 @@ export const options = {
   thresholds,
 };
 export default browse;
+export { setup };
 export function handleSummary(data) { return summary(data, 'spike'); }

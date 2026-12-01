@@ -1,6 +1,6 @@
 // Breakpoint test: keep adding load until the SLOs break. "Where exactly is the limit?"
 // Uses an arrival-rate executor so the request rate, not the user count, keeps rising.
-import { browse, summary } from './common.js';
+import { browse, summary, setup } from './common.js';
 
 export const options = {
   scenarios: {
@@ -16,4 +16,5 @@ export const options = {
   },
 };
 export default browse;
+export { setup };
 export function handleSummary(data) { return summary(data, 'breakpoint'); }
