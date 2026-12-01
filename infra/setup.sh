@@ -53,8 +53,26 @@ for prefix in "" "stg-"; do
   az storage queue create --connection-string "$ST_CONN" -n "${prefix}video-jobs" -o none
 done
 
-HOST_STG=$(az functionapp show -g "$RG" -n "$APP_STG" --query defaultHostName -o tsv)
-HOST_PROD=$(az functionapp show -g "$RG" -n "$APP_PROD" --query defaultHostName -o tsv)
+# Read a field of a Function App through the generic resource API (works for
+# Flex Consumption apps, whose "az functionapp show" output can omit fields).
+site_field() { az resource show -g "$RG" -n "$1" --resource-type Microsoft.Web/sites --query "$2" -o tsv 2>/dev/null || true; }
+app_host() {
+  local h
+  h=$(az functionapp show -g "$RG" -n "$1" --query defaultHostName -o tsv 2>/dev/null || true)
+  [ -n "$h" ] || h=$(site_field "$1" properties.defaultHostName)
+  [ -n "$h" ] || h=$(site_field "$1" "properties.hostNames[0]")
+  echo "$h"
+}
+step "Function Apps"
+HOST_STG=$(app_host "$APP_STG")
+HOST_PROD=$(app_host "$APP_PROD")
+echo "  $APP_STG  -> ${HOST_STG:-NOT FOUND}"
+echo "  $APP_PROD -> ${HOST_PROD:-NOT FOUND}"
+if [ -z "$HOST_STG" ] || [ -z "$HOST_PROD" ]; then
+  echo "  !! Could not read a Function App host name. Resources in $RG:"
+  az resource list -g "$RG" --query "[].{name:name, type:type}" -o table
+  exit 1
+fi
 
 step "Storage: CORS so browsers can upload/play directly (valet key)"
 az storage cors clear --services b --connection-string "$ST_CONN"
@@ -78,12 +96,16 @@ ai_key() { az cognitiveservices account keys list -n "$1" -g "$RG" --query key1 
 step "App settings for both Function Apps"
 COSMOS_ENDPOINT=$(az cosmosdb show -n "$COSMOS" -g "$RG" --query documentEndpoint -o tsv)
 COSMOS_KEY=$(az cosmosdb keys list -n "$COSMOS" -g "$RG" --query primaryMasterKey -o tsv)
+LANG_EP=$(ai_endpoint "$LANG_NAME"); VISION_EP=$(ai_endpoint "$VISION_NAME"); SAFETY_EP=$(ai_endpoint "$SAFETY_NAME")
+echo "  Language:       ${LANG_EP:-MISSING}"
+echo "  Vision:         ${VISION_EP:-MISSING}"
+echo "  Content Safety: ${SAFETY_EP:-MISSING}"
 COMMON=(
   "COSMOS_ENDPOINT=$COSMOS_ENDPOINT" "COSMOS_KEY=$COSMOS_KEY" "COSMOS_DATABASE=$DB"
   "MEDIA_STORAGE_CONNECTION=$ST_CONN" "MAX_UPLOAD_MB=100" "FEED_CACHE_SECONDS=15"
-  "LANGUAGE_ENDPOINT=$(ai_endpoint "$LANG_NAME")" "LANGUAGE_KEY=$(ai_key "$LANG_NAME")"
-  "VISION_ENDPOINT=$(ai_endpoint "$VISION_NAME")" "VISION_KEY=$(ai_key "$VISION_NAME")"
-  "CONTENT_SAFETY_ENDPOINT=$(ai_endpoint "$SAFETY_NAME")" "CONTENT_SAFETY_KEY=$(ai_key "$SAFETY_NAME")"
+  "LANGUAGE_ENDPOINT=$LANG_EP" "LANGUAGE_KEY=$(ai_key "$LANG_NAME")"
+  "VISION_ENDPOINT=$VISION_EP" "VISION_KEY=$(ai_key "$VISION_NAME")"
+  "CONTENT_SAFETY_ENDPOINT=$SAFETY_EP" "CONTENT_SAFETY_KEY=$(ai_key "$SAFETY_NAME")"
 )
 az functionapp config appsettings set -g "$RG" -n "$APP_STG" -o none --settings "${COMMON[@]}" \
   "APP_ENVIRONMENT=staging" "APP_PREFIX=stg-" "JOBS_QUEUE=stg-video-jobs"
@@ -95,9 +117,16 @@ az identity show -g "$RG" -n "$MI_NAME" >/dev/null 2>&1 || az identity create -g
 MI_CLIENT=$(az identity show -g "$RG" -n "$MI_NAME" --query clientId -o tsv)
 MI_PRINCIPAL=$(az identity show -g "$RG" -n "$MI_NAME" --query principalId -o tsv)
 for app in "$APP_STG" "$APP_PROD"; do
-  scope=$(az functionapp show -g "$RG" -n "$app" --query id -o tsv)
-  az role assignment create --assignee-object-id "$MI_PRINCIPAL" --assignee-principal-type ServicePrincipal \
-    --role "Website Contributor" --scope "$scope" -o none 2>/dev/null || true
+  scope=$(site_field "$app" id)
+  ok=""; out=""
+  # A brand-new identity can take a minute to replicate, so retry a few times.
+  for i in 1 2 3 4 5 6; do
+    if out=$(az role assignment create --assignee-object-id "$MI_PRINCIPAL" --assignee-principal-type ServicePrincipal \
+        --role "Website Contributor" --scope "$scope" -o none 2>&1); then ok=1; break; fi
+    if echo "$out" | grep -qi "already exists"; then ok=1; break; fi
+    echo "  waiting for the identity to be ready ($i/6)..."; sleep 15
+  done
+  if [ -n "$ok" ]; then echo "  Website Contributor on $app: OK"; else echo "  !! Role assignment on $app failed:"; echo "$out"; fi
 done
 for env in staging production; do
   az identity federated-credential show -g "$RG" --identity-name "$MI_NAME" -n "gh-$env" >/dev/null 2>&1 \
