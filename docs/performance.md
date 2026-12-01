@@ -49,3 +49,18 @@ the pipeline promoted the build to production automatically (health check:
 Caveat: a two-user smoke test is a small sample (about 35 feed requests, so
 p95 is close to the second-slowest request). The average-load, spike and
 breakpoint tests give the fuller picture and are recorded below.
+
+## 3. Smoke test with real data (1 Dec 2026, build 997ca7f)
+
+After three videos, ratings and comments were added on staging, the video and
+comments endpoints were exercised too (2 users, 1 minute, 0.00 % errors):
+
+| Endpoint | p95 | Median | Avg | Max |
+|---|---|---|---|---|
+| Feed | 179 ms | 134 ms | 138 ms | 191 ms |
+| Video | 156 ms | 132 ms | 136 ms | 180 ms |
+| Comments | 175 ms | 141 ms | 146 ms | 187 ms |
+| Warm-up (first requests) | 194 ms | 127 ms | 140 ms | 219 ms |
+
+All endpoints are well inside their SLOs; the build was promoted to production
+automatically.
