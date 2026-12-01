@@ -113,6 +113,18 @@ az functionapp config appsettings set -g "$RG" -n "$APP_STG" -o none --settings 
 az functionapp config appsettings set -g "$RG" -n "$APP_PROD" -o none --settings "${COMMON[@]}" \
   "APP_ENVIRONMENT=production" "JOBS_QUEUE=video-jobs"
 
+step "Scaling: HTTP concurrency per instance (profiling result, see docs/performance.md)"
+# Flex Consumption gives Python apps 1 concurrent HTTP request per instance by
+# default, so even 2 users made it start extra (cold) instances. The API is
+# I/O-bound (Cosmos DB, Storage), so one instance can safely serve 8 at once.
+for app in "$APP_STG" "$APP_PROD"; do
+  az functionapp scale config set -g "$RG" -n "$app" --trigger-type http \
+    --trigger-settings perInstanceConcurrency=8 -o none
+  az functionapp config appsettings set -g "$RG" -n "$app" -o none \
+    --settings PYTHON_THREADPOOL_THREAD_COUNT=8
+  echo "  $app: perInstanceConcurrency=8, PYTHON_THREADPOOL_THREAD_COUNT=8"
+done
+
 step "GitHub Actions identity (user-assigned managed identity + OIDC federation)"
 az identity show -g "$RG" -n "$MI_NAME" >/dev/null 2>&1 || az identity create -g "$RG" -n "$MI_NAME" -l "$LOC" -o none
 MI_CLIENT=$(az identity show -g "$RG" -n "$MI_NAME" --query clientId -o tsv)
