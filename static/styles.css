@@ -97,6 +97,7 @@ main { padding: 1rem clamp(1rem, 3vw, 2rem) 3rem; max-width: 1280px; margin: 0 a
 .player-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.25rem; }
 .player-video video { width: 100%; max-height: 78vh; border-radius: 12px; background: #000; }
 .player-side { overflow-y: auto; max-height: 80vh; padding-right: .25rem; }
+#pTitle { padding-right: 2.25rem; overflow-wrap: anywhere; } /* keep long titles clear of the close button */
 .ai-caption { font-size: .9rem; color: var(--accent-2); }
 .ai-caption::before { content: "AI caption: "; color: var(--muted); }
 
