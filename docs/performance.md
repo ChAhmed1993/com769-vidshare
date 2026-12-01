@@ -98,3 +98,62 @@ think time between actions.
 * API responses carry an anonymous `X-Served-By` instance id, and the workflow
   prints a 30-second timeline (`tools/k6_timeline.py`): request rate, error
   rate, p50/p95, virtual users and the number of instances serving traffic.
+
+## 5. Load tests, round 2 (1 Dec 2026, staging, build 152e6af)
+
+### Spike (same shape as round 1, now with the instance timeline)
+
+10,465 requests, 0.00 % errors, feed p95 133 ms, video p95 142 ms, comments p95 150 ms.
+
+| Time | req/s | p95 | Users | Instances |
+|---|---|---|---|---|
+| 0:00 | 2 | 150 ms | 4 | 1 |
+| 0:30 (spike) | 79 | 147 ms | 150 | 4 |
+| 1:00 | 125 | 140 ms | 150 | 4 |
+| 2:30 (calm) | 2 | 132 ms | 5 | 3 |
+
+Within 30 seconds of the spike the platform went from 1 to 4 instances and p95
+did not move; the instances were kept warm for a while after the spike.
+
+### Breakpoint (no think time, up to 400 iterations/s ≈ 1,200 req/s)
+
+200,651 requests, average 424.9 req/s; the test stopped itself when the SLO
+thresholds broke. Timeline (30-second buckets, warm-up excluded):
+
+| Time | req/s | Errors | p50 | p95 | Instances |
+|---|---|---|---|---|---|
+| 0:00 | 52 | 0.00 % | 147 ms | 198 ms | 4 |
+| 1:30 | 230 | 0.00 % | 144 ms | 180 ms | 5 |
+| 3:00 | 405 | 0.00 % | 155 ms | 212 ms | 8 |
+| 4:00 | 523 | 0.01 % | 156 ms | 225 ms | 11 |
+| 5:30 | **696 (peak)** | 0.00 % | 163 ms | **227 ms** | 11 |
+| 6:00 | 646 | 0.29 % | 192 ms | 1,348 ms | 21 |
+| 6:30 | 509 | 1.28 % | 1,423 ms | 2,946 ms | 21 |
+| 7:30 | 440 | 0.99 % | 1,094 ms | 3,466 ms | 21 |
+
+Chart: `docs/img/breakpoint.png` (drawn by `tools/chart_breakpoint.py`).
+
+**Findings.**
+* **Capacity: about 700 req/s within the SLO** (p95 ≈ 230 ms, 0 % errors) –
+  roughly 60 million requests a day – while the platform scaled from 4 to 11
+  instances. Below that point latency was flat: the app scales horizontally.
+* **Past ~700 req/s the system saturated.** Throughput fell even though more
+  load was offered and the platform doubled to 21 instances, p95 rose to
+  3.4 s and 1.3 % of requests failed. Extra compute did not help, so the limit
+  is outside the Functions instances.
+* **Most likely cause: the shared Cosmos DB throughput (1,000 RU/s, free tier).**
+  Each iteration costs about 3.5–4 RU (point read of the video ≈ 1 RU, the
+  comments query ≈ 2.5–3 RU; the feed is mostly served from the in-memory
+  cache), so ~230 iterations/s needs roughly 800–950 RU/s – right at the
+  ceiling, which staging and production share. Throttled (HTTP 429) calls are
+  retried by the SDK with back-off, which matches latency rising before errors
+  appear. *To confirm with the Cosmos DB metrics (429 count and normalised RU
+  consumption at 19:05–19:08 UTC).*
+* The test also briefly reached k6's 800-VU cap once responses slowed down;
+  this happened after the knee, so it does not change the capacity figure.
+
+**What would raise the limit** (for the slides): cache video and comment reads
+as well as the feed (Azure Cache for Redis shared by all instances), give
+production its own database throughput (autoscale RU/s), and serve video
+files through a CDN. Each costs money that the free tier avoids, which is the
+trade-off to discuss.
