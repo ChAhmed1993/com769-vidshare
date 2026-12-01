@@ -141,14 +141,18 @@ Chart: `docs/img/breakpoint.png` (drawn by `tools/chart_breakpoint.py`).
   load was offered and the platform doubled to 21 instances, p95 rose to
   3.4 s and 1.3 % of requests failed. Extra compute did not help, so the limit
   is outside the Functions instances.
-* **Most likely cause: the shared Cosmos DB throughput (1,000 RU/s, free tier).**
+* **Cause: the shared Cosmos DB throughput (1,000 RU/s, free tier).**
   Each iteration costs about 3.5–4 RU (point read of the video ≈ 1 RU, the
   comments query ≈ 2.5–3 RU; the feed is mostly served from the in-memory
   cache), so ~230 iterations/s needs roughly 800–950 RU/s – right at the
   ceiling, which staging and production share. Throttled (HTTP 429) calls are
   retried by the SDK with back-off, which matches latency rising before errors
-  appear. *To confirm with the Cosmos DB metrics (429 count and normalised RU
-  consumption at 19:05–19:08 UTC).*
+  appear. **Confirmed with the Cosmos DB metrics (Azure Monitor, account
+  `cosmos-vidshare-5675`):** *Normalized RU Consumption (Max)* reached **100 %**
+  at 19:05–19:07, and *Total Requests split by StatusCode* shows a burst of
+  **HTTP 429 (throttled)** responses at exactly the minute the latency rose.
+  The round-1 breakpoint test (18:45–18:52) peaked at about 70 % RU and never
+  throttled – which is why it did not break.
 * The test also briefly reached k6's 800-VU cap once responses slowed down;
   this happened after the knee, so it does not change the capacity figure.
 
