@@ -3,6 +3,7 @@
   "Values": {
     "FUNCTIONS_WORKER_RUNTIME": "python",
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "MEDIA_STORAGE_CONNECTION": "UseDevelopmentStorage=true",
     "APP_ENVIRONMENT": "local",
     "APP_PREFIX": "dev-",
     "JOBS_QUEUE": "dev-video-jobs",

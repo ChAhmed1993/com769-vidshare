@@ -132,7 +132,7 @@ def upload_url(req: func.HttpRequest) -> func.HttpResponse:
 
 
 @app.route(route="api/videos", methods=["POST"])
-@app.queue_output(arg_name="jobs", queue_name="%JOBS_QUEUE%", connection="AzureWebJobsStorage")
+@app.queue_output(arg_name="jobs", queue_name="%JOBS_QUEUE%", connection="MEDIA_STORAGE_CONNECTION")
 def create_video(req: func.HttpRequest, jobs: func.Out[str]) -> func.HttpResponse:
     def action():
         video, job = service().create_video(_user(req), _body(req))
@@ -173,7 +173,7 @@ def rate_video(req: func.HttpRequest) -> func.HttpResponse:
 
 
 # ------------------------------------------------------------------ worker
-@app.queue_trigger(arg_name="msg", queue_name="%JOBS_QUEUE%", connection="AzureWebJobsStorage")
+@app.queue_trigger(arg_name="msg", queue_name="%JOBS_QUEUE%", connection="MEDIA_STORAGE_CONNECTION")
 def process_video(msg: func.QueueMessage) -> None:
     # Exceptions propagate on purpose: the Functions runtime retries the message
     # (up to 5 times) and then moves it to the "-poison" queue for inspection.
