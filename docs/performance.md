@@ -164,3 +164,28 @@ as well as the feed (Azure Cache for Redis shared by all instances), give
 production its own database throughput (autoscale RU/s), and serve video
 files through a CDN. Each costs money that the free tier avoids, which is the
 trade-off to discuss.
+
+## 6. Server-side view (Application Insights, staging, 16:30–20:30 on 1 Dec 2026)
+
+Application Insights measures time **inside** the Function App, without the
+network between the load generator (GitHub runner) and France Central.
+
+* **330,330 requests, 11 failed (0.003 %).** The 11 failures are result code
+  499 (client closed the request) with `TaskCanceledException` – the load
+  generator giving up on slow requests during the breakpoint test, not crashes
+  in the code. The API itself never returned server errors: throttled Cosmos DB
+  calls were retried by the SDK, so requests became slow instead of failing.
+  The k6-side errors in the saturated phase therefore happened between the
+  client and the function (time-outs and connections cut while requests
+  queued), which is why the client view and the server view both matter.
+* **Average server time 66 ms; median about 23 ms**, 95th percentile around
+  0.1–0.2 s and 99th around 1.5–2 s (the breakpoint's saturated minutes).
+  The k6 median of 100–150 ms is therefore mostly network distance from the
+  runner to France Central – a CDN or a second region would help distant
+  users more than faster code.
+* Per operation (average): `get_video`, `list_comments`, `list_videos` carry
+  ~110,000 requests each; slower operations are the rare ones that call other
+  services – `process_video` 563 ms (AI Vision + Content Safety, off the
+  request path thanks to the queue), `add_comment` 241 ms (Content Safety +
+  sentiment), `upload_url` 374 ms and `health`/`me` 350–470 ms (few calls, so
+  their averages include cold starts).
