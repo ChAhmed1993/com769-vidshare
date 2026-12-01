@@ -1,0 +1,109 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--ink:#1b1f24;--ink2:#59636e;--line:#7b8794;--az:#0b63c4;--azbg:#eef5fd;--data:#0e7c66;--databg:#ebf7f4;--ai:#7a3fc4;--aibg:#f4eefc;--ops:#b35c00;--opsbg:#fff4e8;--gh:#24292f;}
+*{box-sizing:border-box} body{margin:0;background:#fff;font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+#c{position:relative;width:1600px;height:900px;overflow:hidden}
+.zone{position:absolute;border:1.5px dashed #b8c2cc;border-radius:18px}
+.zone>.zt{position:absolute;top:-11px;left:18px;background:#fff;padding:0 8px;font-size:14px;font-weight:600;color:var(--ink2);letter-spacing:.02em}
+.b{position:absolute;border-radius:12px;border:1.5px solid;padding:10px 12px;font-size:13.5px;line-height:1.3;background:#fff}
+.b h4{margin:0 0 3px;font-size:15px;line-height:1.2}
+.b p{margin:0;color:var(--ink2)}
+.az{border-color:var(--az);background:var(--azbg)} .az h4{color:var(--az)}
+.data{border-color:var(--data);background:var(--databg)} .data h4{color:var(--data)}
+.ai{border-color:var(--ai);background:var(--aibg)} .ai h4{color:var(--ai)}
+.ops{border-color:var(--ops);background:var(--opsbg)} .ops h4{color:var(--ops)}
+.gh{border-color:var(--gh);background:#f6f8fa}
+.inner{position:absolute;border-radius:9px;background:#fff;border:1px solid #9cc3ee;padding:8px 10px;font-size:13px;line-height:1.3}
+.inner b{display:block;font-size:14px;color:var(--ink)}
+.inner span{color:var(--ink2)}
+.n{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+.lbl{position:absolute;font-size:12.5px;color:var(--ink2);background:#fff;padding:1px 4px;border-radius:4px;line-height:1.25}
+svg{position:absolute;inset:0}
+.title{position:absolute;left:40px;top:14px;font-size:22px;font-weight:700}
+.sub{position:absolute;left:40px;top:44px;font-size:14px;color:var(--ink2)}
+</style></head><body><div id="c">
+<div class="title">VidShare – cloud-native architecture on Azure</div>
+<div class="sub">Serverless and event-driven (Web–Queue–Worker) · valet-key media access · France Central · free and consumption tiers</div>
+
+<div class="zone" style="left:30px;top:95px;width:270px;height:525px"><div class="zt">Users</div></div>
+<div class="zone" style="left:330px;top:95px;width:1240px;height:525px"><div class="zt">Azure · resource group rg-com769-vidshare</div></div>
+<div class="zone" style="left:30px;top:655px;width:1540px;height:140px"><div class="zt">CI/CD · GitHub Actions</div></div>
+
+<div class="b gh" id="browser" style="left:55px;top:125px;width:220px;height:235px"><h4>Browser</h4><p>HTML/CSS/JS single-page app: feed, player, upload, ratings, comments</p></div>
+<div class="b gh" id="github" style="left:55px;top:440px;width:220px;height:150px"><h4>GitHub (OAuth)</h4><p>identity provider for sign-in – VidShare stores no passwords</p></div>
+
+<div class="b data" id="blob" style="left:360px;top:125px;width:400px;height:85px"><h4>Blob Storage (private)</h4><p>videos/ and thumbnails/ · short-lived SAS URLs</p></div>
+<div class="b az" id="func" style="left:360px;top:235px;width:400px;height:262px">
+  <h4>Azure Functions · Flex Consumption (production)</h4><p>Python 3.11 · scales 0 → N instances · 8 requests each</p>
+</div>
+<div class="inner" id="easy" style="left:378px;top:300px;width:364px;height:40px;border-color:#f0b37a;background:#fff8f0"><b style="display:inline">Easy Auth</b> <span>· GitHub sign-in · anonymous viewing</span></div>
+<div class="inner" id="api" style="left:378px;top:348px;width:364px;height:70px"><b>REST API + web UI (HTTP triggers)</b><span>cache-aside feed · validation · security headers</span></div>
+<div class="inner" id="worker" style="left:378px;top:426px;width:364px;height:60px"><b>Video worker (queue trigger)</b><span>idempotent · retries → poison queue</span></div>
+<div class="b az" id="stg" style="left:360px;top:517px;width:285px;height:88px"><h4>Staging Function App</h4><p>same build · own settings · "stg-" data</p></div>
+
+<div class="b data" id="queue" style="left:830px;top:300px;width:320px;height:80px"><h4>Storage Queue</h4><p>video-jobs (+ poison queue)</p></div>
+<div class="b data" id="cosmos" style="left:830px;top:420px;width:320px;height:120px"><h4>Cosmos DB for NoSQL</h4><p>videos · comments · ratings · free tier 1,000 RU/s (shared by staging and production)</p></div>
+
+<div class="b ai" id="vision" style="left:1235px;top:125px;width:310px;height:72px"><h4>AI Vision 4.0</h4><p>tags + caption from the thumbnail</p></div>
+<div class="b ai" id="safety" style="left:1235px;top:212px;width:310px;height:72px"><h4>AI Content Safety</h4><p>blocks harmful titles and comments</p></div>
+<div class="b ai" id="lang" style="left:1235px;top:299px;width:310px;height:72px"><h4>AI Language</h4><p>sentiment of each comment</p></div>
+<div class="b ops" id="insights" style="left:1235px;top:420px;width:310px;height:120px"><h4>Application Insights</h4><p>telemetry from both Function Apps: requests, failures, latency · SLO p95 &lt; 500 ms, errors &lt; 1 %</p></div>
+
+<div class="b gh" id="push" style="left:55px;top:683px;width:170px;height:86px"><h4>git push → main</h4><p>source of truth</p></div>
+<div class="b ops" id="test" style="left:265px;top:683px;width:220px;height:86px"><h4>1 · Test</h4><p>ruff lint · pytest unit tests · JS check</p></div>
+<div class="b ops" id="dstg" style="left:525px;top:683px;width:230px;height:86px"><h4>2 · Deploy staging</h4><p>OIDC login via managed identity – no stored secrets</p></div>
+<div class="b ops" id="smoke" style="left:795px;top:683px;width:230px;height:86px"><h4>3 · k6 smoke gate</h4><p>stops the pipeline if SLOs break</p></div>
+<div class="b ops" id="dprod" style="left:1065px;top:683px;width:230px;height:86px"><h4>4 · Deploy production</h4><p>same artefact · health check</p></div>
+<div class="b ops" id="night" style="left:1335px;top:683px;width:210px;height:86px"><h4>Scheduled / manual</h4><p>nightly tests · load tests</p></div>
+
+<div id="legend" style="position:absolute;left:40px;top:808px;width:1520px;font-size:12.5px;line-height:1.4;color:var(--ink);display:grid;grid-template-columns:repeat(4,1fr);column-gap:22px;row-gap:6px"></div>
+
+<svg id="s" width="1600" height="900"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#59636e"/></marker>
+<marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b35c00"/></marker>
+</defs></svg>
+</div>
+<script>
+const s=document.getElementById('s'), C=document.getElementById('c'), c=C.getBoundingClientRect();
+function r(id){const b=document.getElementById(id).getBoundingClientRect();return{l:b.left-c.left,t:b.top-c.top,r:b.right-c.left,b:b.bottom-c.top,cx:(b.left+b.right)/2-c.left,cy:(b.top+b.bottom)/2-c.top}}
+function line(pts,{dash=false,both=false,color='#59636e',m='a',end=true}={}){const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+ p.setAttribute('d','M'+pts.map(q=>q.join(' ')).join(' L'));p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width','1.8');
+ if(dash)p.setAttribute('stroke-dasharray','6 5');if(end)p.setAttribute('marker-end',`url(#${m})`);if(both)p.setAttribute('marker-start',`url(#${m})`);s.appendChild(p)}
+function num(n,x,y){const d=document.createElement('div');d.className='n';d.textContent=n;d.style.left=(x-12)+'px';d.style.top=(y-12)+'px';C.appendChild(d)}
+const B=r('browser'),G=r('github'),F=r('func'),E=r('easy'),A=r('api'),W=r('worker'),BL=r('blob'),Q=r('queue'),CO=r('cosmos'),V=r('vision'),CS=r('safety'),L=r('lang'),ST=r('stg');
+// 1 browser <-> API (through Easy Auth)
+line([[B.r,310],[F.l,310]],{both:true}); num(1,318,310);
+// 2 browser <-> blob (valet key)
+line([[B.r,167],[BL.l,167]],{both:true}); num(2,318,167);
+// API -> blob (issue SAS, check upload)
+line([[560,F.t],[560,BL.b]]);
+// sign-in browser <-> github
+line([[B.cx,B.b],[B.cx,G.t]],{both:true}); num('A',B.cx+20,400);
+// Easy Auth <-> GitHub (OAuth redirect/callback)
+line([[G.r,520],[342,520],[342,332],[F.l,332]],{dash:true,both:true});
+// 3 API -> queue
+line([[A.r,362],[Q.l,362]]); num(3,795,362);
+// 4 queue -> worker
+line([[848,Q.b],[848,402],[795,402],[795,446],[W.r,446]]); num(4,795,424);
+// 5 func <-> cosmos
+line([[F.r,476],[CO.l,476]],{both:true}); num(5,795,476);
+// 6 func -> AI
+line([[F.r,255],[1200,255],[1200,V.cy],[V.l,V.cy]]); line([[1200,CS.cy],[CS.l,CS.cy]]); line([[1200,255],[1200,L.cy],[L.l,L.cy]]); num(6,1000,255);
+// CI/CD chain
+const P=r('push'),T=r('test'),DS=r('dstg'),SM=r('smoke'),DP=r('dprod');
+const o={color:'#b35c00',m:'ad'};
+line([[P.r,P.cy],[T.l,T.cy]],o);line([[T.r,T.cy],[DS.l,DS.cy]],o);line([[DS.r,DS.cy],[SM.l,SM.cy]],o);line([[SM.r,SM.cy],[DP.l,DP.cy]],o);
+line([[ST.cx,DS.t],[ST.cx,ST.b]],o);
+line([[DP.cx,DP.t],[DP.cx,638],[705,638],[705,F.b]],o);
+const lab=(t,x,y)=>{const d=document.createElement('div');d.className='lbl';d.textContent=t;d.style.left=x+'px';d.style.top=y+'px';C.appendChild(d)};
+lab('deploy',ST.cx+6,624); lab('promote if the gate passes',DP.cx+8,624);
+// legend
+const items=[['1','Web UI and REST API over HTTPS; Easy Auth adds the signed-in user'],
+ ['2','Upload and playback go straight to Blob Storage with short-lived SAS URLs (valet key)'],
+ ['3','New video saved as "processing"; job queued; API answers 202 at once'],
+ ['4','Queue triggers the worker; failed jobs retried, then moved to a poison queue'],
+ ['5','Metadata, comments, ratings in Cosmos DB; first feed page cached in memory'],
+ ['6','AI: Vision tags/caption, Content Safety moderation, Language sentiment (soft-fail)'],
+ ['A','Sign-in: Easy Auth redirects to GitHub and receives the OAuth callback (dashed)']];
+const lg=document.getElementById('legend');
+for(const [k,t] of items){const d=document.createElement('div');d.innerHTML=`<b style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#1b1f24;color:#fff;font-size:11px;margin-right:6px">${k}</b>${t}`;lg.appendChild(d)}
+</script></body></html>
