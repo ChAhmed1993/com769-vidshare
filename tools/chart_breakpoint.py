@@ -5,8 +5,10 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 
 for f in ["/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"]:
-    try: fm.fontManager.addfont(f)
-    except Exception: pass
+    try:
+        fm.fontManager.addfont(f)
+    except (OSError, RuntimeError):
+        pass  # font not installed: matplotlib falls back to its default
 plt.rcParams.update({"font.family": "Inter", "font.size": 11})
 
 TEXT, TEXT2, GRID, SERIES, SLO = "#191919", "#666666", "#e6e6e6", "#257de0", "#8a8a8a"
@@ -22,12 +24,14 @@ panels = [
     (axes[1], p95, "Latency p95 (ms)", "{:.0f}"),
     (axes[2], inst, "Function App instances serving traffic", "{:.0f}"),
 ]
-for ax, y, title, fmt in panels:
+for ax, y, title, _fmt in panels:
     ax.axvspan(6.0, 8.0, color="#f3f3f3", zorder=0)
     ax.plot(x, y, color=SERIES, lw=2, marker="o", ms=4.5, zorder=3)
     ax.set_title(title, loc="left", color=TEXT, fontsize=12, fontweight="semibold", pad=6)
-    ax.grid(axis="y", color=GRID, lw=1); ax.set_axisbelow(True)
-    for s in ["top", "right", "left"]: ax.spines[s].set_visible(False)
+    ax.grid(axis="y", color=GRID, lw=1)
+    ax.set_axisbelow(True)
+    for side in ["top", "right", "left"]:
+        ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color("#cccccc")
     ax.tick_params(colors=TEXT2, length=0)
     ax.set_xlim(0, 8)
