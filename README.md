@@ -69,7 +69,8 @@ python tools/devserver.py    # http://localhost:8000, fake sign-in and fake AI
 
 ## Acknowledgement of AI assistance
 
-This project was developed with substantial help from Claude (Anthropic), which drafted much of the
-code, tests, infrastructure scripts and documentation from my design decisions. I reviewed, ran and
-tested everything, and I am responsible for the final submission. This use is declared in the
-presentation as well.
+Claude (Anthropic) was used as a coding and writing assistant. Under my direction it wrote most of the
+application code, infrastructure scripts, tests and CI/CD workflows, ran and analysed the load tests and the
+cost model, and drafted the presentation slides and the demo script. I set up and configured Azure and GitHub,
+tested the app, collected the evidence, reviewed the final content and recorded the demo, and I am responsible
+for the final submission. The same statement is on the references slide of the presentation.
