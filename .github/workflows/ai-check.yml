@@ -1,0 +1,37 @@
+name: AI services check
+
+# Manual: calls Azure AI Language and Content Safety through the app's own
+# client with the staging settings, and prints sentiment labels and moderation
+# severities for sample comments. Keys are masked in the log.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Read AI settings from the staging app (keys masked)
+        run: |
+          S=$(az functionapp config appsettings list -g rg-com769-vidshare -n vidshare-5675-stg -o json)
+          for k in LANGUAGE_ENDPOINT LANGUAGE_KEY CONTENT_SAFETY_ENDPOINT CONTENT_SAFETY_KEY; do
+            v=$(echo "$S" | jq -r --arg k "$k" '.[] | select(.name==$k) | .value')
+            case "$k" in *KEY) echo "::add-mask::$v" ;; esac
+            echo "$k=$v" >> "$GITHUB_ENV"
+          done
+      - name: Check the AI services
+        run: python tools/ai_check.py
