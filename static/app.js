@@ -4,7 +4,12 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { me: null, continuation: null, current: null };
+const state = { me: null, continuation: null, current: null, details: new Map() };
+const SVG_NS = "http://www.w3.org/2000/svg";
+// Motion that plays on its own (featured clip, hover previews) is skipped for
+// people who ask for reduced motion and on touch screens without hover.
+const calmMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canHover = () => window.matchMedia("(hover: hover)").matches;
 
 // ---------------------------------------------------------------- helpers
 async function api(path, options = {}) {
@@ -46,7 +51,28 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const fmtDuration = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
-const fmtRating = (avg, n) => (avg ? `★ ${avg} (${n})` : "★ –");
+const fmtRating = (avg, n) => (avg ? `${avg.toFixed(1)} average · ${n} rating${n === 1 ? "" : "s"}` : "No ratings yet");
+
+function icon(id) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", `#${id}`);
+  svg.append(use);
+  return svg;
+}
+
+// Video details (with a short-lived playback link) are fetched once and reused.
+async function details(id) {
+  if (!state.details.has(id)) state.details.set(id, api(`/api/videos/${id}`));
+  try {
+    return await state.details.get(id);
+  } catch (err) {
+    state.details.delete(id);
+    throw err;
+  }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------------------------- auth
@@ -76,19 +102,77 @@ async function loadHealth() {
 // ------------------------------------------------------------------- feed
 function card(video) {
   const button = el("button", { class: "card", "aria-label": `Play ${video.title}` });
-  button.append(
-    video.thumbnailUrl
-      ? el("img", { src: video.thumbnailUrl, alt: "", loading: "lazy" })
-      : el("div", { class: "no-thumb", text: "▶" }),
-  );
+  if (video.thumbnailUrl) button.append(el("img", { src: video.thumbnailUrl, alt: "", loading: "lazy" }));
+  else button.append(el("div", { class: "no-thumb" }, icon("i-play")));
   if (video.durationSec) button.append(el("span", { class: "badge", text: fmtDuration(video.durationSec) }));
-  const meta = el("div", { class: "meta" },
-    el("span", { text: `@${video.creatorName}` }),
-    el("span", { text: fmtRating(video.averageRating, video.ratingCount) }),
-    el("span", { text: `💬 ${video.commentCount}` }));
+  const rating = el("span", { class: video.averageRating ? "rated" : "" }, icon("i-star"),
+    document.createTextNode(video.averageRating ? video.averageRating.toFixed(1) : "–"));
+  const comments = el("span", {}, icon("i-chat"), document.createTextNode(String(video.commentCount)));
+  const meta = el("div", { class: "meta" }, el("span", { text: `@${video.creatorName}` }), rating, comments);
   button.append(el("div", { class: "overlay" }, el("div", { class: "title", text: video.title }), meta));
   button.addEventListener("click", () => openPlayer(video.id));
+  addHoverPreview(button, video.id);
   return button;
+}
+
+// Hovering a card plays a silent preview, as on other short-video apps.
+function addHoverPreview(button, id) {
+  let timer = null;
+  let preview = null;
+  const start = () => {
+    if (calmMotion() || !canHover()) return;
+    timer = setTimeout(async () => {
+      try {
+        const v = await details(id);
+        if (!v.videoUrl || !timer) return;
+        preview = el("video", { muted: "", loop: "", playsinline: "", preload: "auto", "aria-hidden": "true" });
+        preview.muted = true;
+        preview.src = v.videoUrl;
+        preview.addEventListener("playing", () => preview && preview.classList.add("playing"));
+        button.insertBefore(preview, button.querySelector(".badge, .overlay"));
+        preview.play().catch(() => {});
+      } catch { /* no preview, the thumbnail stays */ }
+    }, 300);
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+    if (preview) {
+      preview.pause();
+      preview.remove();
+      preview = null;
+    }
+  };
+  button.addEventListener("pointerenter", start);
+  button.addEventListener("pointerleave", stop);
+  button.addEventListener("focus", start);
+  button.addEventListener("blur", stop);
+}
+
+// The newest upload is shown large at the top and plays silently.
+async function showFeatured(video) {
+  const box = $("featured");
+  if (!video) {
+    box.hidden = true;
+    return;
+  }
+  $("featuredTitle").textContent = video.title;
+  $("featuredBy").textContent = `@${video.creatorName}`;
+  $("featuredPoster").src = video.thumbnailUrl || "";
+  box.setAttribute("aria-label", `Play the newest upload: ${video.title}`);
+  box.onclick = () => openPlayer(video.id);
+  box.hidden = false;
+  const clip = $("featuredVideo");
+  clip.classList.remove("playing");
+  if (calmMotion()) return;
+  try {
+    const v = await details(video.id);
+    if (!v.videoUrl) return;
+    clip.muted = true;
+    clip.src = v.videoUrl;
+    clip.onplaying = () => clip.classList.add("playing");
+    await clip.play();
+  } catch { /* the poster stays */ }
 }
 
 async function loadFeed(reset = true) {
@@ -101,6 +185,7 @@ async function loadFeed(reset = true) {
   try {
     const data = await api(`/api/videos?${params}`);
     data.items.forEach((v) => $("feed").append(card(v)));
+    if (reset) showFeatured(data.items[0]);
     state.continuation = data.continuation;
     $("moreBtn").hidden = !data.continuation;
     $("emptyFeed").hidden = $("feed").children.length > 0;
@@ -114,7 +199,7 @@ function renderStars(myRating) {
   const box = $("pStars");
   box.replaceChildren();
   for (let i = 1; i <= 5; i += 1) {
-    const b = el("button", { type: "button", "aria-label": `${i} star${i > 1 ? "s" : ""}`, text: "★" });
+    const b = el("button", { type: "button", "aria-label": `${i} star${i > 1 ? "s" : ""}` }, icon("i-star"));
     if (myRating && i <= myRating) b.classList.add("on");
     b.disabled = !state.me?.authenticated;
     b.addEventListener("click", () => rate(i));
@@ -123,8 +208,15 @@ function renderStars(myRating) {
 }
 
 function renderComment(c) {
-  const sentiment = c.sentiment ? el("span", { class: `sentiment ${c.sentiment}`, text: c.sentiment }) : null;
-  return el("li", {}, el("div", { class: "who", text: `@${c.userName}` }, sentiment), el("div", { text: c.text }));
+  const name = c.userName || "?";
+  const sentiment = c.sentiment
+    ? el("span", { class: `sentiment ${c.sentiment}`, title: "Sentiment detected by Azure AI Language", text: c.sentiment })
+    : null;
+  return el("li", {},
+    el("span", { class: "avatar", "aria-hidden": "true", text: name.charAt(0).toUpperCase() }),
+    el("div", {},
+      el("div", { class: "who" }, el("span", { text: `@${name}` }), sentiment),
+      el("div", { class: "comment-text", text: c.text })));
 }
 
 async function openPlayer(id) {
@@ -138,6 +230,7 @@ async function openPlayer(id) {
     $("pCaption").hidden = !v.caption;
     $("pCaption").textContent = v.caption || "";
     $("pTags").replaceChildren(...(v.tags || []).map((t) => el("span", { class: "tag", text: `#${t}` })));
+    $("pAi").hidden = !v.caption && !(v.tags || []).length;
     $("pAvg").textContent = fmtRating(v.averageRating, v.ratingCount);
     $("pDelete").hidden = !v.isOwner;
     $("commentForm").hidden = !state.me?.authenticated;
@@ -147,6 +240,7 @@ async function openPlayer(id) {
     video.src = v.videoUrl || "";
     video.poster = v.thumbnailUrl || "";
     $("pComments").replaceChildren();
+    $("featuredVideo").pause(); // one video playing at a time
     $("playerDialog").showModal();
     if (v.status === "ready") {
       const comments = await api(`/api/videos/${id}/comments`);
@@ -310,7 +404,10 @@ async function waitUntilProcessed(id) {
 // ----------------------------------------------------------------- wiring
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-  $("playerDialog").addEventListener("close", () => { $("pVideo").pause(); });
+  $("playerDialog").addEventListener("close", () => {
+    $("pVideo").pause();
+    if ($("featuredVideo").src && !calmMotion()) $("featuredVideo").play().catch(() => {});
+  });
   $("uploadBtn").addEventListener("click", () => $("uploadDialog").showModal());
   $("fileInput").addEventListener("change", onFileChosen);
   $("uploadForm").addEventListener("submit", submitUpload);

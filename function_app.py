@@ -37,6 +37,8 @@ from vidshare.media import BlobMediaStore
 from vidshare.repo import CosmosRepo
 from vidshare.service import VidShareService
 
+mimetypes.add_type("font/woff", ".woff")  # self-hosted display font in static/fonts
+
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 log = logging.getLogger("vidshare")
 

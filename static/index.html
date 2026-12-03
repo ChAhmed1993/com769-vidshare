@@ -3,19 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#10131c">
   <title>VidShare – share short videos</title>
   <meta name="description" content="VidShare: a scalable short-video sharing site on Microsoft Azure (COM769 coursework).">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/InterDisplay-ExtraBold-latin.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="styles.css?v=__APP_VERSION__">
   <script src="app.js?v=__APP_VERSION__" defer></script>
 </head>
 <body>
+  <!-- Icon set (drawn in-house, referenced with <use>) -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.6l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="currentColor"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0l-4.5 4.5M12 4l4.5 4.5M4.5 15.5v2A2.5 2.5 0 0 0 7 20h10a2.5 2.5 0 0 0 2.5-2.5v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
   <header class="topbar">
     <a class="brand" href="/" aria-label="VidShare home">
-      <span class="brand-mark" aria-hidden="true">▶</span><span>VidShare</span>
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#6fd3ff"/>
+        <path d="M0 9a9 9 0 0 1 9-9h23L0 32z" fill="#ffb23f"/>
+        <path d="M12.5 10.2v11.6l9.4-5.8z" fill="#10131c"/>
+      </svg>
+      <span>VidShare</span>
     </a>
     <div class="topbar-actions">
-      <button id="uploadBtn" class="btn btn-primary" hidden>＋ Upload</button>
+      <button id="uploadBtn" class="btn btn-primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Upload</button>
       <span id="userName" class="user-name" hidden></span>
       <a id="loginBtn" class="btn" href="/.auth/login/github?post_login_redirect_uri=/" hidden>Sign in with GitHub</a>
       <a id="logoutBtn" class="btn btn-ghost" href="/.auth/logout?post_logout_redirect_uri=/" hidden>Sign out</a>
@@ -23,15 +42,28 @@
   </header>
 
   <main>
-    <section class="intro">
-      <h1>Short videos, shared in seconds</h1>
-      <p>Watch, rate and comment. Sign in to upload your own clip. Each upload is checked and tagged automatically by Azure AI.</p>
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Short videos, shared in seconds</h1>
+        <p class="lede">Watch, rate and comment. Sign in to upload your own clip. Each upload is checked and tagged automatically by Azure AI.</p>
+        <p class="legend"><span class="key warm"></span>what people add <span class="key cool"></span>what Azure AI adds</p>
+      </div>
+      <button id="featured" class="featured" type="button" hidden>
+        <img id="featuredPoster" alt="">
+        <video id="featuredVideo" muted loop playsinline preload="none" aria-hidden="true"></video>
+        <span class="featured-label">Newest upload</span>
+        <span class="featured-info">
+          <span id="featuredTitle" class="featured-title"></span>
+          <span id="featuredBy" class="featured-by"></span>
+        </span>
+        <span class="featured-play" aria-hidden="true"><svg class="icon"><use href="#i-play"/></svg></span>
+      </button>
     </section>
 
-    <section aria-labelledby="feedTitle">
+    <section aria-labelledby="feedTitle" class="feed-section">
       <h2 id="feedTitle" class="section-title">Latest videos</h2>
       <div id="feed" class="feed" aria-live="polite"></div>
-      <p id="emptyFeed" class="muted center" hidden>No videos yet. Be the first to upload one!</p>
+      <p id="emptyFeed" class="empty" hidden>No videos yet. Sign in and upload the first one.</p>
       <div class="center"><button id="moreBtn" class="btn" hidden>Load more</button></div>
     </section>
   </main>
@@ -43,51 +75,55 @@
 
   <!-- Player dialog -->
   <dialog id="playerDialog" class="dialog player" aria-labelledby="pTitle">
-    <button class="close" data-close aria-label="Close">✕</button>
+    <button class="close" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     <div class="player-grid">
       <div class="player-video">
         <video id="pVideo" controls playsinline preload="metadata"></video>
       </div>
       <div class="player-side">
         <h2 id="pTitle"></h2>
-        <p class="muted" id="pMeta"></p>
-        <p id="pDesc"></p>
-        <p class="ai-caption" id="pCaption" hidden></p>
-        <div class="tags" id="pTags"></div>
+        <p class="meta-line" id="pMeta"></p>
+        <p id="pDesc" class="desc"></p>
+        <section id="pAi" class="ai-block" aria-label="Added by Azure AI" hidden>
+          <p class="ai-label"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>Added by Azure AI</p>
+          <p class="ai-caption" id="pCaption" hidden></p>
+          <div class="tags" id="pTags"></div>
+        </section>
         <div class="rating">
-          <span class="rating-label">Rate:</span>
+          <span class="rating-label">Your rating</span>
           <div id="pStars" class="stars" role="group" aria-label="Rate this video"></div>
-          <span id="pAvg" class="muted"></span>
+          <span id="pAvg" class="avg"></span>
         </div>
-        <button id="pDelete" class="btn btn-danger" hidden>Delete my video</button>
-        <h3>Comments</h3>
+        <h3 class="comments-title">Comments</h3>
         <form id="commentForm" class="comment-form" hidden>
           <input id="commentText" maxlength="500" placeholder="Add a comment…" aria-label="Comment" required>
           <button class="btn btn-primary">Post</button>
         </form>
-        <p id="commentLogin" class="muted small" hidden>Sign in to comment and rate.</p>
+        <p id="commentLogin" class="hint" hidden>Sign in to comment and rate.</p>
         <ul id="pComments" class="comments"></ul>
+        <button id="pDelete" class="btn btn-danger" hidden>Delete my video</button>
       </div>
     </div>
   </dialog>
 
   <!-- Upload dialog -->
   <dialog id="uploadDialog" class="dialog upload" aria-labelledby="uTitle">
-    <button class="close" data-close aria-label="Close">✕</button>
+    <button class="close" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="uTitle">Upload a video</h2>
     <form id="uploadForm">
       <label class="drop">
-        <input id="fileInput" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+        <svg class="icon drop-icon" aria-hidden="true"><use href="#i-upload"/></svg>
         <span id="dropText">Choose an MP4, WebM or MOV file (up to <b id="maxMb">100</b> MB)</span>
+        <input id="fileInput" type="file" accept="video/mp4,video/webm,video/quicktime" required>
       </label>
       <div class="preview" id="previewWrap" hidden>
         <video id="previewVideo" muted playsinline controls></video>
-        <figure><img id="thumbPreview" alt="Thumbnail that will be shown in the feed"><figcaption class="small muted">Thumbnail</figcaption></figure>
+        <figure><img id="thumbPreview" alt="Thumbnail that will be shown in the feed"><figcaption>Thumbnail</figcaption></figure>
       </div>
       <label>Title <input id="titleInput" maxlength="100" required></label>
       <label>Description <textarea id="descInput" maxlength="500" rows="3"></textarea></label>
       <div class="progress" id="progressWrap" hidden><div id="progressBar"></div></div>
-      <p id="uploadStatus" class="small" aria-live="polite"></p>
+      <p id="uploadStatus" class="hint" aria-live="polite"></p>
       <button id="uploadSubmit" class="btn btn-primary">Upload</button>
     </form>
   </dialog>
