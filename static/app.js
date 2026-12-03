@@ -23,6 +23,10 @@ async function api(path, options = {}) {
 
 function toast(message, isError = false) {
   const el = $("toast");
+  // A modal <dialog> sits in the browser's top layer, above any z-index, so
+  // show the toast inside the open dialog; otherwise it would appear behind it.
+  const host = document.querySelector("dialog[open]") || document.body;
+  if (el.parentElement !== host) host.appendChild(el);
   el.textContent = message;
   el.className = isError ? "toast error" : "toast";
   el.hidden = false;
