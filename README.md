@@ -27,7 +27,7 @@ GitHub Actions: tests ─► staging ─► k6 smoke test ─► production; nig
 | Compute | Azure Functions, Flex Consumption | Event-driven and bursty traffic; scales out per request and to zero; pay per use (W9 "Is Kubernetes the right tool?"). AKS rejected: always-on nodes cost money and add ops work. App Service F1 rejected: no scale-out. |
 | Web hosting | Served by the Function App | Static Web Apps was blocked by the subscription's region policy (RequestDisallowedByAzure). |
 | Metadata | Cosmos DB for NoSQL | Semi-structured documents, flexible schema, partitioned scale-out (W4). Azure SQL considered: fixed schema, harder to scale writes horizontally. |
-| Media | Blob Storage + SAS | Unstructured data; valet-key uploads keep large files off the API. |
+| Media | Blob Storage + SAS | Unstructured data; valet-key uploads keep large files off the API (W6). |
 | Background work | Storage queue + queue-triggered function | Web-Queue-Worker (W3–4): uploads return fast; AI runs asynchronously with retries and a poison queue. |
 | Identity | App Service built-in auth with GitHub | No passwords stored; works without Entra app-registration rights. |
 | CI/CD | GitHub Actions + OIDC managed identity | No stored secrets; staging → production promotion (W5). Azure DevOps needed a parallelism grant. |
@@ -66,6 +66,25 @@ python tools/devserver.py    # http://localhost:8000, fake sign-in and fake AI
 
 * Feed and video API: 95th percentile latency under 500 ms; error rate under 1 %.
 * Checked by k6 thresholds in every pipeline run (smoke) and in manual load tests.
+
+## Course materials used
+
+The design choices follow the COM769 lectures and practicals (Ulster University, Blackboard):
+
+| Material | Used for |
+|---|---|
+| W2 Virtualisation, Containerisation and Serverless Execution | Choosing serverless Azure Functions |
+| W2 Hosted Web Endpoints | REST API design (Fielding) and the static web front end |
+| W3–W4 Cloud Design Patterns and Architecture I and II | Web-Queue-Worker, queue-based load levelling, caching |
+| W3 Hosted Relational Databases; W4 Hosted Document Databases | Choosing Cosmos DB over Azure SQL; partition keys |
+| W5 Open-source Licences and Copyright | The MIT licence and the third-party notices |
+| W5 Source Control and CI-CD; Week 5 practical | The CI/CD pipeline with a staging step |
+| W6 Hosted Storage; Practical Lab 06 | Blob Storage, Storage queues and SAS links |
+| W9 Orchestration and Kubernetes | Comparing AKS with serverless compute |
+| W10 Resources Monitoring and Load Testing | k6 load tests and Application Insights monitoring |
+| Practical 1b Eligible Deployment Locations | Finding the regions the subscription policy allows (France Central) |
+
+The Microsoft Learn, GitHub and k6 documentation pages cited on the references slide were also used.
 
 ## Acknowledgement of AI assistance
 
