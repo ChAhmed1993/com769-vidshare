@@ -88,8 +88,6 @@ The Microsoft Learn, GitHub and k6 documentation pages cited on the references s
 
 ## Acknowledgement of AI assistance
 
-Claude (Anthropic) was used as a coding and writing assistant. Under my direction it wrote most of the
-application code, infrastructure scripts, tests and CI/CD workflows, ran and analysed the load tests and the
-cost model, and drafted the presentation slides and the demo script. I set up and configured Azure and GitHub,
-tested the app, collected the evidence, reviewed the final content and recorded the demo, and I am responsible
-for the final submission. The same statement is on the references slide of the presentation.
+Other sources. The design and implementation were informed by COM769 lectures and practicals (referenced by week), relevant YouTube tutorials, and the documentation listed above.
+
+Use of AI. Claude AI (Anthropic) assisted with understanding the assignment and rubric, planning, selected UI development, presentation talking points, PowerPoint design and alignment, video editing, and proofreading (grammar, spelling and punctuation). I independently wrote much of the application code and used course lectures, practicals and YouTube tutorials for additional learning. I was responsible for Azure and GitHub configuration, testing, evidence collection and final review. The same statement is included in the repository README.
